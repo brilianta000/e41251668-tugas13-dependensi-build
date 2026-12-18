@@ -1,5 +1,7 @@
 # Tugas Pertemuan 13 — Standar Pengelolaan Dependensi dan Build
 
+[![CI - Dependency and Build](https://github.com/brilianta000/e41251668-tugas13-dependensi-build/actions/workflows/ci.yml/badge.svg)](https://github.com/brilianta000/e41251668-tugas13-dependensi-build/actions/workflows/ci.yml)
+
 Repository implementasi latihan dan studi kasus Pertemuan 13 (Mata Kuliah Standarisasi Coding).
 
 - **Nama:** IDEA BRILIANTA
