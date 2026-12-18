@@ -11,51 +11,101 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: '.nvmrc'
-          cache: npm
-      - run: npm ci
-      - run: npm test
-
   build:
-    needs: test
+    name: Build & Unit Test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js from .nvmrc
+        uses: actions/setup-node@v4
         with:
           node-version-file: '.nvmrc'
-          cache: npm
-      - run: npm ci
-      - run: npm run check
-      - run: docker build --tag dependency-build-app:${{ github.sha }} .
+          cache: 'npm'
+
+      - name: Verify runtime versions
+        run: |
+          node --version
+          npm --version
+
+      - name: Install dependencies (reproducible)
+        run: npm ci
+
+      - name: Syntax check
+        run: npm run check
+
+      - name: Run unit tests
+        run: npm test
 
   security-audit:
+    name: Security Audit
     needs: build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js from .nvmrc
+        uses: actions/setup-node@v4
         with:
           node-version-file: '.nvmrc'
-          cache: npm
-      - run: npm ci
-      - run: npm audit --audit-level=high
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run npm audit
+        run: npm audit --audit-level=high
 
   reproducibility:
-    needs: test
+    name: Reproducible Install Check
+    needs: build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js from .nvmrc
+        uses: actions/setup-node@v4
         with:
           node-version-file: '.nvmrc'
-          cache: npm
-      - run: npm ci
-      - run: npm ci
-      - run: git diff --exit-code package-lock.json
+          cache: 'npm'
+
+      - name: Verify identical SHA-256 checksums across repeated npm ci
+        run: |
+          rm -rf node_modules
+          npm ci
+          find node_modules -type f -exec sha256sum {} \; | sort > /tmp/hash1.txt
+
+          rm -rf node_modules
+          npm ci
+          find node_modules -type f -exec sha256sum {} \; | sort > /tmp/hash2.txt
+
+          diff /tmp/hash1.txt /tmp/hash2.txt && echo "IDENTIK: kedua hasil npm ci memiliki checksum SHA-256 identik"
+          wc -l /tmp/hash1.txt /tmp/hash2.txt
+          git diff --exit-code package-lock.json
+
+  docker-build:
+    name: Docker Multi-Stage Build & Smoke Test
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build multi-stage Docker images (1.0.0 and 1.0.1)
+        run: |
+          docker build -t latihan-app:1.0.0 .
+          docker build -t latihan-app:1.0.1 .
+          docker images latihan-app
+
+      - name: Run container smoke test
+        run: |
+          docker run -d -p 3000:3000 --name latihan latihan-app:1.0.0
+          sleep 2
+          curl -fsS http://localhost:3000
+          echo ""
+          curl -fsS http://localhost:3000/health
+          echo ""
+          docker stop latihan && docker rm latihan

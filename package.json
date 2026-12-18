@@ -1,8 +1,8 @@
 {
-  "name": "e41251668-tugas13-dependency-build",
+  "name": "e41251668-tugas13-dependensi-build",
   "version": "1.0.0",
   "private": true,
-  "description": "Tugas Pertemuan 13: standar pengelolaan dependensi dan build.",
+  "description": "Tugas Pertemuan 13: Standar Pengelolaan Dependensi dan Build",
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
